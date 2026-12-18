@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 seed_dir/
 labs/*/*/.local/
+.DS_Store

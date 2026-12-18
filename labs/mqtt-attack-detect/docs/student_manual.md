@@ -100,10 +100,16 @@ Work from the **attacker** container unless told otherwise. All attack code is i
    attacker try to stay under the threshold?*
 
 ### Task E — Observe detection
-On the **ids** container, watch the alerts your attacks produced:
+The IDS has no interface on the IoT LAN. The hidden tap records the mirrored
+traffic into a capture file under `/taps/` on the **ids** container, and the IDS
+reads packets from that file as they arrive. On the **ids** container, check that
+the capture exists and is growing, then watch the alerts your attacks produced:
 ```bash
+ls -l /taps
 tail -f ~/ids_alerts.log
 ```
+If no alerts appear, run `ls -l /taps` again to confirm the capture is still
+growing, and check `systemctl status mqtt-ids`.
 Read `~/mqtt_ids.py`. *Q5: For each rule R1–R5, what legitimate behaviour is it
 careful NOT to flag (think about the operator’s scoped wildcard and commands)?*
 

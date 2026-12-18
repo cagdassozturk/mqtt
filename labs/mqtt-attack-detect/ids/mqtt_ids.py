@@ -22,8 +22,12 @@ prefix, a command-topic suffix and a rate threshold). No source IP is
 hard-coded, so the detector keeps working under the lab's per-student
 randomization of the attacker and operator addresses.
 
-Offline mode:  mqtt_ids.py --pcap <file.pcap>   replays a capture for the
-experimental evaluation. Live mode is the default.
+Input modes (every packet is timestamped with its own capture time, so the
+rate/churn windows and detection delay are the same live or offline):
+  mqtt_ids.py --follow <path>   live: stream a growing pcap / FIFO fed from the
+                                Labtainers tap (/taps/*.pcap, see lab/run_ids.sh)
+  mqtt_ids.py --pcap <file>     offline: one-shot replay of a static capture
+  mqtt_ids.py                   sniff tcp/1883 on the first local interface
 
 Student-written for CENG519 term project.
 """
@@ -33,7 +37,7 @@ import time
 import struct
 import collections
 
-from scapy.all import sniff, rdpcap, TCP, IP, Raw
+from scapy.all import sniff, PcapReader, TCP, IP, Raw
 
 LAB = "/home/ubuntu/lab"
 ALERTS = "/home/ubuntu/ids_alerts.log"
@@ -70,6 +74,7 @@ PKT_NAMES = {1: "CONNECT", 2: "CONNACK", 3: "PUBLISH", 4: "PUBACK",
 # ---- state -----------------------------------------------------------------
 conn_cid = {}                                   # (ip,sport) -> clientid
 cid_owner = {}                                  # clientid -> (ip, last_ts)
+cid_home = {}                                   # clientid -> first ip seen
 cid_connects = collections.defaultdict(list)    # clientid -> [ts,...]
 recon_srcs = set()                              # srcs that already did R1
 rate_hist = collections.defaultdict(collections.deque)  # ip -> deque[ts]
@@ -184,8 +189,11 @@ def _handle_connect(body, src, sport, now):
     conn_cid[(src, sport)] = cid
     _ev("CONNECT clientid=%s src=%s" % (cid, src))
     # ---- R3 ClientId collision / churn ----
+    # The device that first used a ClientId reconnecting after being evicted
+    # is the victim reclaiming its session, not a second takeover.
+    home = cid_home.setdefault(cid, src)
     prev = cid_owner.get(cid)
-    if prev and prev[0] != src and (now - prev[1]) < 60:
+    if prev and prev[0] != src and src != home and (now - prev[1]) < 60:
         alert("R3", src, cid,
               "ClientId '%s' now from %s, was active from %s (takeover)" %
               (cid, src, prev[0]), now)
@@ -194,7 +202,7 @@ def _handle_connect(body, src, sport, now):
     hist.append(now)
     while hist and now - hist[0] > CHURN_WINDOW:
         hist.pop(0)
-    if len(hist) >= CHURN_LIMIT:
+    if len(hist) >= CHURN_LIMIT and src != home:
         alert("R3", src, cid,
               "ClientId '%s' reconnect churn: %d connects/%.0fs" %
               (cid, len(hist), CHURN_WINDOW), now)
@@ -235,8 +243,35 @@ def handle(pkt):
     payload = bytes(pkt[Raw].load)
     if not payload:
         return
-    now = time.time()
+    now = float(pkt.time)
     parse_packets(payload, ip.src, tcp.sport, ip.dst, tcp.dport, now)
+
+
+def replay(path):
+    """One-shot replay of a static capture, streamed packet by packet."""
+    with open(path, "rb") as f:
+        for pkt in PcapReader(f):
+            handle(pkt)
+
+
+def follow(path):
+    """Process a pcap that is still being written (growing file or FIFO)."""
+    # PcapReader gets an open file object: given a path, some scapy versions
+    # probe it for gzip and reopen it, which loses bytes on a FIFO.
+    f = open(path, "rb")
+    reader = PcapReader(f)
+    seekable = f.seekable()
+    while True:
+        pos = f.tell() if seekable else None
+        try:
+            pkt = next(reader)
+        except (StopIteration, EOFError):
+            if seekable:
+                f.seek(pos)         # drop a half-written record, re-read it
+            time.sleep(0.3)
+            continue
+        handle(pkt)
+        sys.stdout.flush()
 
 
 def pick_iface():
@@ -253,8 +288,13 @@ def main():
     if "--pcap" in sys.argv:
         pcap = sys.argv[sys.argv.index("--pcap") + 1]
         print("IDS offline: replaying %s (thresh=%d)" % (pcap, RATE_THRESH))
-        for pkt in rdpcap(pcap):
-            handle(pkt)
+        replay(pcap)
+    elif "--follow" in sys.argv:
+        path = sys.argv[sys.argv.index("--follow") + 1]
+        print("IDS live on tap capture %s: thresh=%d op_prefix=%s cmd_suffix=%s"
+              % (path, RATE_THRESH, OP_PREFIX, CMD_SUFFIX))
+        sys.stdout.flush()
+        follow(path)
     else:
         iface = pick_iface()
         print("IDS live on %s: thresh=%d op_prefix=%s cmd_suffix=%s" %

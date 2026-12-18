@@ -6,7 +6,10 @@
 
 Seven containers (six visible + one hidden tap). All MQTT traffic transits the
 broker on `IOT_LAN` (172.30.0.0/24), which is mirrored by the Labtainers tap onto
-`TAP_LAN` (172.31.0.0/24) where the IDS passively sniffs every packet.
+`TAP_LAN` (172.31.0.0/24). The tap does not hand the IDS live IOT_LAN frames:
+its labdump client streams the mirrored traffic to the netmon-based `ids`
+container, which appends it to a growing capture under `/taps/` (normally
+`/taps/IOT_LAN.pcap`). The IDS follows that file, so it still sees every packet.
 
 | Container | Addr | Role | Auto-started service |
 |-----------|------|------|----------------------|
@@ -15,7 +18,7 @@ broker on `IOT_LAN` (172.30.0.0/24), which is mirrored by the Labtainers tap ont
 | actuator | 172.30.0.22 | door-lock/HVAC, obeys `.../lock/cmd` | `mqtt-actuator.service` → `actuator.py` |
 | operator | 172.30.0.3x | dashboard + benign generator/bursts | `mqtt-operator.service` → `operator.py` |
 | attacker | 172.30.0.xx | rogue device, student workstation | none (student-driven) |
-| ids | 172.31.0.3 | protocol-aware MQTT IDS | `mqtt-ids.service` → `mqtt_ids.py` |
+| ids | 172.31.0.3 | protocol-aware MQTT IDS | `mqtt-ids.service` → `lab/run_ids.sh` → `mqtt_ids.py --follow` |
 | tap | — | hidden IOT_LAN→TAP_LAN mirror | n/a |
 
 Benign services and the IDS start automatically after parameterization (from each
@@ -83,11 +86,19 @@ Stateful MQTT 3.1.1 parser over the tap. Only **behavioural** configuration
 (`lab/ids.conf`): operator ClientId prefix, command-topic suffix, rate threshold
 — **no hard-coded IPs**, so it survives per-student randomization.
 
+Input: `lab/run_ids.sh` waits for the tap capture under `/taps/` (preferring
+`IOT_LAN*.pcap`), replays it from the first byte into the FIFO `/tmp/ids.fifo`
+with `tail -f` (the Labtainers `sharktap` pattern) and runs
+`mqtt_ids.py --follow /tmp/ids.fifo`. `mqtt_ids.py --pcap <file>` does a one-shot
+offline replay instead. Each packet is timed by its **capture timestamp**, not the
+wall clock. As a result, the R4 rate window, the R3 collision and churn windows,
+and detection delay come out the same whether the input is live or replayed.
+
 | Rule | Fires on | Benign behaviour it spares |
 |------|----------|----------------------------|
 | R1 | SUBSCRIBE `#` / `$SYS/#` | operator’s scoped `site/<SITE>/+/telemetry` |
 | R2 | PUBLISH to `*/cmd` from a non-`op-dashboard` ClientId | operator’s authorized commands |
-| R3 | same ClientId from a 2nd IP, or reconnect churn | sensors reconnect with distinct, non-overlapping ClientIds |
+| R3 | same ClientId from a 2nd IP, or reconnect churn | sensors reconnect with distinct, non-overlapping ClientIds; the evicted device (first IP seen for that ClientId) reclaiming its own session |
 | R4 | per-source MQTT rate > threshold (1 s window) | operator config bursts stay below threshold |
 | R5 | reserved/malformed/oversized packets | well-formed client traffic |
 
@@ -131,10 +142,23 @@ the IDS cannot hard-code constants.
 - **R2 evasion:** an attacker that both avoids `$SYS`/`#` recon *and* spoofs the
   `op-dashboard` ClientId could inject a command undetected by R2 alone; discuss
   as a false-negative case (A1’s R1 normally catches the recon first).
+- **R3 ownership** is learned from the first CONNECT seen for each ClientId.
+  This works because the IDS replays the tap capture from its first byte, which
+  includes the devices' start-up CONNECTs. If an attacker were to claim a
+  ClientId before the real device ever connected, the roles would be inverted.
+  Discuss this as an evasion.
 - **Low-and-slow flooding** under the R4 threshold is intentionally detectable
   only by lowering the threshold at the cost of false positives — the core
   precision/recall trade-off (Q5/Q7).
-- If the IDS logs nothing, confirm the tap is up (`ids` sees IOT_LAN traffic:
-  `sudo tcpdump -ni any port 1883`) and that `mqtt-ids.service` is active.
+- If the IDS logs nothing, confirm the tap is delivering traffic: on `ids`,
+  `ls -l /taps` must show the IOT_LAN capture (e.g. `IOT_LAN.pcap`) growing in
+  size. (`tcpdump` on `ids` shows no port-1883 traffic; the mirror arrives as
+  the labdump stream on TAP_LAN and is written to `/taps/`.) Then check
+  `systemctl status mqtt-ids` and `sudo journalctl -u mqtt-ids` for the
+  `run_ids.sh: following /taps/...` line.
+- To re-evaluate offline, run `sudo systemctl stop mqtt-ids` and then
+  `sudo python3 ~/mqtt_ids.py --pcap /taps/IOT_LAN.pcap`. Because the replay uses
+  capture timestamps, it rebuilds `ids_alerts.log` with the same alerts and times
+  as the live run. Note that it overwrites the existing log.
 - If benign clients cannot connect after hardening, re-check that `users.txt`
   matches the credentials embedded in the client `lab/*.conf` files.
