@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-operator.py  --  benign operator dashboard + traffic generator.
+op_dashboard.py  --  benign operator dashboard + traffic generator.
 
 Behaves like a legitimate building operator:
   * subscribes with a SCOPED wildcard  site/<SITE>/+/telemetry   (NOT '#' or
