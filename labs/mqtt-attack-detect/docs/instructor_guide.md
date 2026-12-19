@@ -16,7 +16,7 @@ container, which appends it to a growing capture under `/taps/` (normally
 | broker | 172.30.0.10 | Mosquitto 1883, starts insecure | `mosquitto` (insecure `conf.d/lab.conf`) |
 | sensors | 172.30.0.21 | 5 benign devices + retained secret | `mqtt-sensors.service` → `sensor_sim.py` |
 | actuator | 172.30.0.22 | door-lock/HVAC, obeys `.../lock/cmd` | `mqtt-actuator.service` → `actuator.py` |
-| operator | 172.30.0.3x | dashboard + benign generator/bursts | `mqtt-operator.service` → `operator.py` |
+| operator | 172.30.0.3x | dashboard + benign generator/bursts | `mqtt-operator.service` → `op_dashboard.py` |
 | attacker | 172.30.0.xx | rogue device, student workstation | none (student-driven) |
 | ids | 172.31.0.3 | protocol-aware MQTT IDS | `mqtt-ids.service` → `lab/run_ids.sh` → `mqtt_ids.py --follow` |
 | tap | — | hidden IOT_LAN→TAP_LAN mirror | n/a |

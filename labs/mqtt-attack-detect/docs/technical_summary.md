@@ -50,7 +50,7 @@ environment builds reproducibly with `rebuild mqtt-attack-detect`.
 - **actuator** (`actuator.py`): persistent session, subscribes to
   `site/<SITE>/lock/cmd`, executes `LOCK`/`UNLOCK`/`SETPOINT`, announces its
   ClientId via a retained `meta` message.
-- **operator** (`operator.py`): subscribes with a **scoped** wildcard
+- **operator** (`op_dashboard.py`): subscribes with a **scoped** wildcard
   `site/<SITE>/+/telemetry` (never `#`/`$SYS`), sends occasional authorized
   commands, and emits periodic *configuration-push* bursts that deliberately
   resemble attack traffic — the primary source of candidate false positives.
