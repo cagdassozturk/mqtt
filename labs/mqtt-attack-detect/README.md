@@ -123,5 +123,8 @@ x86 Labtainers hosts are not affected.
 ## Open-source publication
 
 Contributed to the course Labtainers repository under its license; authors are
-credited in the lab documentation and commit history. No passwords, API keys or
-real captured traffic are committed.
+credited in the lab documentation and commit history. No real passwords, API
+keys or captured traffic are committed; the only credentials in the repository
+are the fixed lab-internal demo accounts in `broker/lab/users.txt` that
+`harden.sh` provisions inside the containers. The per-student secret is
+generated at build time by `parameter.config`.
