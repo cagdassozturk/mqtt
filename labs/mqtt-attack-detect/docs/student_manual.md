@@ -106,7 +106,7 @@ reads packets from that file as they arrive. On the **ids** container, check tha
 the capture exists and is growing, then watch the alerts your attacks produced:
 ```bash
 ls -l /taps
-tail -f ~/ids_alerts.log
+tail -f /var/labresult/ids_alerts.log
 ```
 If no alerts appear, run `ls -l /taps` again to confirm the capture is still
 growing, and check `systemctl status mqtt-ids`.

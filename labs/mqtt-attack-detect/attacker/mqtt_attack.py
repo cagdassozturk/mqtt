@@ -43,10 +43,10 @@ HOME = "/home/ubuntu"
 BROKER = "172.30.0.10"
 PORT = 1883
 
-LOOT = os.path.join(HOME, "recon_loot.txt")
+LOOT = "/var/labresult/recon_loot.txt"
 DISCOVERED = os.path.join(LAB, "discovered.env")
 TRUTH = os.path.join(HOME, "attack_truth.log")
-VERIFY = os.path.join(HOME, "verify_hardened.txt")
+VERIFY = "/var/labresult/verify_hardened.txt"
 
 
 def read_conf(path):

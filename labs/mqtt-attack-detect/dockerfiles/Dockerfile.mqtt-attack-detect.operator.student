@@ -2,7 +2,7 @@
 # Labtainer Dockerfile  --  mqtt-attack-detect / operator
 #
 ARG registry
-FROM $registry/labtainer.network
+FROM $registry/labtainer.network2
 ARG lab
 ARG labdir
 ARG imagedir

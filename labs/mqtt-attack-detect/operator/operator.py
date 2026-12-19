@@ -26,7 +26,7 @@ import paho.mqtt.client as mqtt
 
 LAB = "/home/ubuntu/lab"
 LOG = "/home/ubuntu/operator.log"
-RXLOG = "/home/ubuntu/operator_rx.log"
+RXLOG = "/var/labresult/operator_rx.log"
 BROKER = "172.30.0.10"
 PORT = 1883
 

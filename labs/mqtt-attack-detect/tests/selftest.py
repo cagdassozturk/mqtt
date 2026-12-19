@@ -288,7 +288,7 @@ def main():
 
     ids = sandboxed(args.ids, sandbox, [
         ('"/home/ubuntu/lab"', sandbox),
-        ('"/home/ubuntu/ids_alerts.log"', alerts_log),
+        ('"/var/labresult/ids_alerts.log"', alerts_log),
         ('"/home/ubuntu/ids_events.log"', events_log)])
     print(run([sys.executable, ids, "--pcap", pcap]).strip().splitlines()[-1])
 

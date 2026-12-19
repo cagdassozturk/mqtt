@@ -20,7 +20,7 @@ import socket
 import paho.mqtt.client as mqtt
 
 LAB = "/home/ubuntu/lab"
-LOG = "/home/ubuntu/actuator.log"
+LOG = "/var/labresult/actuator.log"
 BROKER = "172.30.0.10"
 PORT = 1883
 

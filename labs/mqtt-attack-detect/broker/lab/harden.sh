@@ -9,6 +9,7 @@ LAB=/home/ubuntu/lab
 
 echo "[harden] building password file from ${LAB}/users.txt"
 rm -f /etc/mosquitto/passwd
+touch /etc/mosquitto/passwd
 while IFS=: read -r u p; do
     [[ -z "$u" || "$u" == \#* ]] && continue
     mosquitto_passwd -b /etc/mosquitto/passwd "$u" "$p"

@@ -40,7 +40,7 @@ import collections
 from scapy.all import sniff, PcapReader, TCP, IP, Raw
 
 LAB = "/home/ubuntu/lab"
-ALERTS = "/home/ubuntu/ids_alerts.log"
+ALERTS = "/var/labresult/ids_alerts.log"
 EVENTS = "/home/ubuntu/ids_events.log"   # every parsed MQTT packet (ground use)
 
 
